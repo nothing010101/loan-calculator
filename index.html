@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binance BTC Loan · Liquidation Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #1e1e2e;
+    --accent: #f0b429;
+    --danger: #ff4444;
+    --warn: #ff8c00;
+    --safe: #00e676;
+    --text: #e8e8f0;
+    --muted: #5a5a7a;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-display);
+    min-height: 100vh;
+    padding: 20px;
+    background-image:
+      radial-gradient(ellipse 80% 40% at 50% -10%, rgba(240,180,41,0.08) 0%, transparent 60%),
+      repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(255,255,255,0.012) 40px, rgba(255,255,255,0.012) 41px),
+      repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(255,255,255,0.012) 40px, rgba(255,255,255,0.012) 41px);
+  }
+
+  .wrapper {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  /* HEADER */
+  .header {
+    text-align: center;
+    padding: 32px 0 24px;
+    position: relative;
+  }
+  .header::after {
+    content: '';
+    display: block;
+    width: 60px;
+    height: 3px;
+    background: var(--accent);
+    margin: 16px auto 0;
+  }
+  .label-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    opacity: 0.8;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: clamp(22px, 5vw, 32px);
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-family: var(--font-mono);
+  }
+
+  /* BTC PRICE STRIP */
+  .price-strip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .price-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .btc-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    color: #000;
+    flex-shrink: 0;
+  }
+  .price-label { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+  .price-value {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+  .price-change {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  .up { background: rgba(0,230,118,0.15); color: var(--safe); }
+  .down { background: rgba(255,68,68,0.15); color: var(--danger); }
+  .price-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--safe);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  /* INPUTS */
+  .section-title {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    margin-bottom: 12px;
+  }
+
+  .input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 480px) { .input-grid { grid-template-columns: 1fr; } }
+
+  .input-block {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    transition: border-color 0.2s;
+  }
+  .input-block:focus-within { border-color: var(--accent); }
+  .input-block label {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .input-block input, .input-block select {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .input-block select { font-size: 14px; cursor: pointer; }
+  .input-block input::placeholder { color: var(--muted); }
+  .input-hint { font-size: 10px; color: var(--muted); margin-top: 4px; font-family: var(--font-mono); }
+
+  /* LTV METER */
+  .ltv-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .ltv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .ltv-value {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 700;
+    transition: color 0.4s;
+  }
+  .ltv-status {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .meter-track {
+    position: relative;
+    height: 12px;
+    background: #1a1a2a;
+    border-radius: 6px;
+    overflow: visible;
+    margin-bottom: 8px;
+  }
+  .meter-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1), background 0.4s;
+    position: relative;
+  }
+  .meter-fill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: inherit;
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 8px currentColor;
+  }
+  .zone-markers {
+    display: flex;
+    position: relative;
+    height: 20px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--muted);
+  }
+  .zone-marker {
+    position: absolute;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .zone-marker .tick {
+    width: 1px;
+    height: 8px;
+    background: currentColor;
+    opacity: 0.5;
+  }
+  .zone-marker.warn { color: var(--warn); }
+  .zone-marker.danger { color: var(--danger); }
+
+  .zone-legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+  .zone-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+  .zone-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* INTEREST TABLE */
+  .interest-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .rate-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .rate-row:last-child { border-bottom: none; }
+  .rate-row .rate-label { color: var(--muted); }
+  .rate-row .rate-val { color: var(--accent); font-weight: 700; }
+
+  .interest-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 16px;
+  }
+  @media (max-width: 480px) { .interest-grid { grid-template-columns: 1fr 1fr; } }
+  .interest-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .interest-card .ic-period {
+    font-size: 9px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .interest-card .ic-val {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .interest-card .ic-usd {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* LIQUIDATION SCENARIO */
+  .liq-section {
+    background: var(--card);
+    border: 1px solid rgba(255,68,68,0.3);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .liq-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .liq-icon {
+    width: 28px; height: 28px;
+    background: rgba(255,68,68,0.15);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 480px) { .scenario-grid { grid-template-columns: 1fr; } }
+  .scenario-card {
+    border-radius: 8px;
+    padding: 14px;
+    border: 1px solid;
+    text-align: center;
+  }
+  .scenario-card.safe { border-color: rgba(0,230,118,0.3); background: rgba(0,230,118,0.05); }
+  .scenario-card.warn { border-color: rgba(255,140,0,0.3); background: rgba(255,140,0,0.05); }
+  .scenario-card.danger { border-color: rgba(255,68,68,0.3); background: rgba(255,68,68,0.05); }
+  .sc-pct { font-size: 9px; font-family: var(--font-mono); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+  .safe .sc-pct { color: var(--safe); }
+  .warn .sc-pct { color: var(--warn); }
+  .danger .sc-pct { color: var(--danger); }
+  .sc-price { font-family: var(--font-mono); font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .sc-idr { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .sc-result { font-size: 10px; font-family: var(--font-mono); }
+  .safe .sc-result { color: var(--safe); }
+  .warn .sc-result { color: var(--warn); }
+  .danger .sc-result { color: var(--danger); }
+
+  /* VISUAL LIQUIDATION CHART */
+  .chart-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .chart-wrap { position: relative; height: 180px; margin: 16px 0 8px; }
+  canvas { width: 100% !important; }
+
+  /* DISCLAIMER */
+  .disclaimer {
+    background: rgba(240,180,41,0.06);
+    border: 1px solid rgba(240,180,41,0.2);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 20px;
+  }
+  .disclaimer strong { color: var(--accent); }
+
+  /* FOOTER */
+  .footer {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    padding: 16px 0;
+    letter-spacing: 1px;
+  }
+  .footer span { color: var(--accent); }
+
+  /* LOADING */
+  .loading {
+    display: inline-block;
+    width: 12px; height: 12px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* APR SELECTOR */
+  .apr-select-row {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+  }
+  .apr-btn {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .apr-btn.active, .apr-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(240,180,41,0.08);
+  }
+
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 16px 0;
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="label-tag">Edukasi Kripto · Binance Loans</div>
+    <h1>BTC Collateral<br>Loan Simulator</h1>
+    <div class="subtitle">Real-time price · Liquidation risk visualizer</div>
+  </div>
+
+  <!-- BTC PRICE -->
+  <div class="price-strip">
+    <div class="price-left">
+      <div class="btc-icon">₿</div>
+      <div>
+        <div class="price-label">BITCOIN / USDT</div>
+        <div class="price-value" id="btcPrice"><span class="loading"></span></div>
+        <div class="price-label" id="btcPriceIdr">memuat data...</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+      <span class="price-change" id="priceChange">—</span>
+      <div class="price-right">
+        <div class="dot"></div>
+        <span id="lastUpdate">Live · CoinGecko</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUTS -->
+  <div class="section-title">⬡ Konfigurasi Posisi</div>
+  <div class="input-grid">
+    <div class="input-block">
+      <label>Modal Awal (Rp)</label>
+      <input type="number" id="modal" value="10000000" step="500000" min="100000">
+      <div class="input-hint" id="modalUsd">≈ $— USD</div>
+    </div>
+    <div class="input-block">
+      <label>Pinjam USDT (%)</label>
+      <input type="number" id="loanPct" value="50" min="1" max="65" step="5">
+      <div class="input-hint" id="loanHint">Max Binance: 65% initial LTV</div>
+    </div>
+    <div class="input-block">
+      <label>Kurs USD/IDR</label>
+      <input type="number" id="usdRate" value="16300" step="100">
+      <div class="input-hint">Update sesuai kurs saat ini</div>
+    </div>
+    <div class="input-block">
+      <label>Binance APR (%/tahun)</label>
+      <input type="number" id="aprInput" value="10" min="1" max="30" step="0.5">
+      <div class="apr-select-row">
+        <button class="apr-btn" onclick="setAPR(7)">7%</button>
+        <button class="apr-btn active" onclick="setAPR(10)">10%</button>
+        <button class="apr-btn" onclick="setAPR(15)">15%</button>
+        <button class="apr-btn" onclick="setAPR(20)">20%</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LTV METER -->
+  <div class="ltv-section">
+    <div class="section-title">⬡ LTV Meter — Posisi Sekarang</div>
+    <div class="ltv-header">
+      <div>
+        <div class="price-label">Current LTV</div>
+        <div class="ltv-value" id="ltvValue" style="color:var(--safe)">—</div>
+      </div>
+      <div class="ltv-status" id="ltvStatus" style="background:rgba(0,230,118,0.15);color:var(--safe)">AMAN</div>
+    </div>
+    <div class="meter-track">
+      <div class="meter-fill" id="meterFill" style="width:50%;background:var(--safe)"></div>
+    </div>
+    <div class="zone-markers">
+      <div class="zone-marker warn" style="left:75%">
+        <div class="tick"></div>
+        75% MC
+      </div>
+      <div class="zone-marker danger" style="left:83%">
+        <div class="tick"></div>
+        83% LIQ
+      </div>
+      <div class="zone-marker danger" style="left:91%">
+        <div class="tick"></div>
+        91% FULL
+      </div>
+    </div>
+    <div class="zone-legend">
+      <div class="zone-item"><div class="zone-dot" style="background:var(--safe)"></div><span style="color:var(--muted)">Aman (0–74%)</span></div>
+      <div class="zone-item"><div class="zone-dot" style="background:var(--warn)"></div><span style="color:var(--muted)">Margin Call (75%)</span></div>
+      <div class="zone-item"><div class="zone-dot" style="background:var(--danger)"></div><span style="color:var(--muted)">Likuidasi (83%)</span></div>
+      <div class="zone-item"><div class="zone-dot" style="background:#8b0000)"></div><span style="color:var(--muted)">Full Liq (91%)</span></div>
+    </div>
+    <div class="divider"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center;">
+      <div>
+        <div class="price-label">Collateral (BTC)</div>
+        <div style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--accent)" id="s_collateral">—</div>
+      </div>
+      <div>
+        <div class="price-label">Loan (USDT)</div>
+        <div style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--text)" id="s_loan">—</div>
+      </div>
+      <div>
+        <div class="price-label">Total BTC Exposure</div>
+        <div style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--text)" id="s_total">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTEREST TABLE -->
+  <div class="interest-section">
+    <div class="section-title">⬡ Akumulasi Bunga</div>
+    <div class="rate-row">
+      <span class="rate-label">APR (Annual)</span>
+      <span class="rate-val" id="r_apr">—</span>
+    </div>
+    <div class="rate-row">
+      <span class="rate-label">Hourly Rate</span>
+      <span class="rate-val" id="r_hourly">—</span>
+    </div>
+    <div class="rate-row">
+      <span class="rate-label">Daily Rate</span>
+      <span class="rate-val" id="r_daily">—</span>
+    </div>
+    <div class="rate-row">
+      <span class="rate-label">Jumlah Pinjaman</span>
+      <span class="rate-val" id="r_loan">—</span>
+    </div>
+    <div class="interest-grid">
+      <div class="interest-card">
+        <div class="ic-period">1 Hari</div>
+        <div class="ic-val" id="i_1d">—</div>
+        <div class="ic-usd" id="i_1d_idr">—</div>
+      </div>
+      <div class="interest-card">
+        <div class="ic-period">1 Bulan</div>
+        <div class="ic-val" id="i_1m">—</div>
+        <div class="ic-usd" id="i_1m_idr">—</div>
+      </div>
+      <div class="interest-card">
+        <div class="ic-period">3 Bulan</div>
+        <div class="ic-val" id="i_3m">—</div>
+        <div class="ic-usd" id="i_3m_idr">—</div>
+      </div>
+      <div class="interest-card">
+        <div class="ic-period">12 Bulan</div>
+        <div class="ic-val" id="i_1y">—</div>
+        <div class="ic-usd" id="i_1y_idr">—</div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);line-height:1.8;">
+      ⚡ Interest dihitung <strong style="color:var(--accent)">per jam</strong> dan diakumulasi. Binance flexible rate berubah setiap menit mengikuti supply/demand pasar. APR di atas adalah estimasi rata-rata historis.
+    </div>
+  </div>
+
+  <!-- LIQUIDATION SCENARIO -->
+  <div class="liq-section">
+    <div class="liq-header">
+      <div class="liq-icon">⚠</div>
+      <div>
+        <div class="section-title" style="margin:0">⬡ Skenario Liquidation Sweep</div>
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">Berapa jauh BTC harus turun sebelum posisi kamu dilikuidasi?</div>
+      </div>
+    </div>
+    <div class="scenario-grid" id="scenarioGrid">
+      <!-- generated by JS -->
+    </div>
+    <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:12px;background:rgba(255,68,68,0.05);border-radius:8px;border:1px solid rgba(255,68,68,0.15);">
+      🔴 <strong style="color:var(--danger)">Liquidation Price:</strong> <span id="liqPriceUsd" style="color:var(--text)">—</span> | <span id="liqPriceIdr" style="color:var(--accent)">—</span><br>
+      🟠 <strong style="color:var(--warn)">Margin Call Price:</strong> <span id="mcPriceUsd" style="color:var(--text)">—</span> | <span id="mcPriceIdr" style="color:var(--accent)">—</span>
+    </div>
+  </div>
+
+  <!-- CHART -->
+  <div class="chart-section">
+    <div class="section-title">⬡ Portfolio Value vs BTC Price Movement</div>
+    <div class="chart-wrap">
+      <canvas id="portfolioChart"></canvas>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+      <div class="zone-item"><div class="zone-dot" style="background:#f0b429"></div><span style="color:var(--muted);font-family:var(--font-mono);font-size:10px;">Net Portfolio Value</span></div>
+      <div class="zone-item"><div class="zone-dot" style="background:var(--danger)"></div><span style="color:var(--muted);font-family:var(--font-mono);font-size:10px;">Loan Amount (fixed)</span></div>
+    </div>
+  </div>
+
+  <!-- DISCLAIMER -->
+  <div cl
